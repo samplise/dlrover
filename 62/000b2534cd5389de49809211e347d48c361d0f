@@ -1,0 +1,22 @@
+dlrover/python/elastic_agent/in_place_recovery_protocol.py
+  s_9a332105c4445b::t_6cb94a00f9d7ec 1-579
+dlrover/python/tests/test_in_place_recovery_protocol.py
+  s_9a332105c4445b::t_98e0bcb5a039d5 133
+  s_9a332105c4445b::t_0b0eba4a1888c5 1-132,134-166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "62000b2534cd5389de49809211e347d48c361d0f",
+  "prompts": {},
+  "sessions": {
+    "s_9a332105c4445b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e8af-55b0-7532-94c1-4fa8809ef08b",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "bsang <b.sang@antgroup.com>"
+    }
+  }
+}
