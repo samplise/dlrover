@@ -1,0 +1,30 @@
+dlrover/python/elastic_agent/torch/training.py
+  s_9a332105c4445b::t_e94a8ec809a274 302-303,323
+  s_9a332105c4445b::t_254fe29a1df0fd 406
+  s_9a332105c4445b::t_618564964ef0af 2011,2015-2019
+  s_9a332105c4445b::t_b1105f3cef2d51 2020
+dlrover/trainer/tests/torch/elastic_run_test.py
+  s_9a332105c4445b::t_9b95419e4a4961 208-237
+dlrover/python/common/constants.py
+  s_9a332105c4445b::t_5ecc4fc1c48c51 341-343
+dlrover/trainer/torch/elastic_run.py
+  s_9a332105c4445b::t_e1fd196a8eda56 186-187,190-198,257-275,457-459
+  s_9a332105c4445b::t_7e3643d1f0dae7 188-189
+  s_9a332105c4445b::t_d059fec1cd630a 185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a11010ad5fa24160217d23b00c2377ad91e83bb1",
+  "prompts": {},
+  "sessions": {
+    "s_9a332105c4445b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e8af-55b0-7532-94c1-4fa8809ef08b",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "bsang <b.sang@antgroup.com>"
+    }
+  }
+}
