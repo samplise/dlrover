@@ -1,0 +1,45 @@
+dlrover/python/diagnosis/common/constants.py
+  s_fbe21664ab9d21::t_7b8d052a4bc0a5 84
+dlrover/python/diagnosis/common/diagnosis_data.py
+  s_fbe21664ab9d21::t_bab74dd7fb0374 573-577
+  s_fbe21664ab9d21::t_7b8d052a4bc0a5 438-572
+dlrover/python/master/servicer.py
+  s_fbe21664ab9d21::t_09f093e2df7cb4 58,851-853,873-887,903
+dlrover/python/master/diagnosis/profiling_webhook.py
+  s_fbe21664ab9d21::t_2cca067be8e395 1-2,13-73
+  s_fbe21664ab9d21::t_68f41dea0747e6 3-12
+dlrover/python/elastic_agent/diagnosis/action_executor.py
+  s_fbe21664ab9d21::t_ee9cedcd5100d7 115-121
+  s_fbe21664ab9d21::t_45a2a1f4430981 31,60-61,160-167,173-187,195-227
+  s_fbe21664ab9d21::t_c782396bd28f84 168-172
+  s_fbe21664ab9d21::t_1ca592d3168e8e 188-194
+  s_fbe21664ab9d21::t_a898b925d951d0 228
+dlrover/python/elastic_agent/profiler_controller.py
+  s_fbe21664ab9d21::t_c782396bd28f84 72-73
+  s_fbe21664ab9d21::t_5d3672867d1585 251,253-255
+  s_fbe21664ab9d21::t_45a2a1f4430981 37-39,59-60,74-75,79-80,102,130-131,195-196,208-222,229-250,252,256-259,296-297,383-386
+  s_fbe21664ab9d21::t_e0b5d0de4fb014 387
+dlrover/python/master/diagnosis/diagnosis_data_manager.py
+  s_fbe21664ab9d21::t_7b8d052a4bc0a5 26,105-114,137-141
+dlrover/python/master/diagnosis/diagnosis_master.py
+  s_fbe21664ab9d21::t_56c3bcab4ec5d8 178-181
+  s_fbe21664ab9d21::t_1ca592d3168e8e 169
+  s_fbe21664ab9d21::t_2cca067be8e395 35-38,49-52,95,140,146-168,170-177
+  s_fbe21664ab9d21::t_e16c90d3aa1bed 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "2fd5fa37eabdcbb37ec029c448948a7e669a1e9a",
+  "prompts": {},
+  "sessions": {
+    "s_fbe21664ab9d21": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a19f33-a2fd-7d60-a88c-aeded5be05f3",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "bsang <b.sang@antgroup.com>"
+    }
+  }
+}
