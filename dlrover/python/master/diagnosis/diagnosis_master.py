@@ -11,6 +11,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -31,7 +32,10 @@ from dlrover.python.diagnosis.common.constants import (
     DiagnosticianType,
 )
 from dlrover.python.diagnosis.common.diagnosis_action import DiagnosisAction
-from dlrover.python.diagnosis.common.diagnosis_data import DiagnosisData
+from dlrover.python.diagnosis.common.diagnosis_data import (
+    DiagnosisData,
+    ProfilingResultData,
+)
 from dlrover.python.diagnosis.common.diagnosis_manager import DiagnosisManager
 from dlrover.python.diagnosis.diagnostician.node_inconsistency import (
     NodeInconsistencyDiagnostician,
@@ -42,6 +46,10 @@ from dlrover.python.diagnosis.diagnostician.training_hang import (
 from dlrover.python.master.diagnosis.diagnosis import Diagnostician
 from dlrover.python.master.diagnosis.diagnosis_data_manager import (
     DiagnosisDataManager,
+    STORE_ACCEPTED,
+)
+from dlrover.python.master.diagnosis.profiling_webhook import (
+    ProfilingWebhookReporter,
 )
 from dlrover.python.master.diagnosis.diagnostician.performance import (
     JobPerformanceDiagnostician,
@@ -84,6 +92,7 @@ class DiagnosisMaster(DiagnosisManager):
         self._job_args = job_args
         self._rdzv_managers = rdzv_managers or {}
         self._reporter = get_event_reporter()
+        self._profiling_webhook = ProfilingWebhookReporter()
         self._metric_monitor = None
         self._lock = threading.Lock()
         if action_intervals is None:
@@ -128,12 +137,48 @@ class DiagnosisMaster(DiagnosisManager):
         node_type=None,
         node_rank=None,
     ):
-        return self._data_manager.store_data(
+        result = self._data_manager.store_data(
             data,
             node_id=node_id,
             node_type=node_type,
             node_rank=node_rank,
         )
+        if result == STORE_ACCEPTED and isinstance(data, ProfilingResultData):
+            self._report_profiling_result(data)
+        return result
+
+    def _report_profiling_result(self, data: ProfilingResultData):
+        if data.status != "completed" or not data.timeline_path:
+            logger.warning(
+                "Skip incomplete profiling result %s.", data.report_id
+            )
+            return
+        job_args = self._job_args
+        ais_task = (
+            data.ais_task
+            or (getattr(job_args, "job_name", "") if job_args else "")
+            or os.getenv("AISTUDIO_TASK", "")
+            or os.getenv("ELASTIC_JOB_NAME", "")
+            or data.job_uid
+        )
+        site = (
+            data.site
+            or os.getenv("DLROVER_SITE", "")
+            or os.getenv("SITE", "")
+            or os.getenv("NODE_SITE", "")
+            or os.getenv("DLROVER_JOB_SITE", "")
+            or "unknown"
+        )
+        payload = {
+            "ais_task": ais_task,
+            "site": site,
+            "timeline_path": data.timeline_path,
+            "collect_tool": data.collect_tool or "xpu_timer",
+        }
+        try:
+            self._profiling_webhook.report(payload)
+        except Exception as error:
+            logger.warning("Profiling webhook reporting failed: %s", error)
 
     def enqueue_diagnosis_actions(self, actions: List[DiagnosisAction]):
         grouped_actions: Dict[str, List[DiagnosisAction]] = {}

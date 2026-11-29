@@ -34,6 +34,9 @@ DEFAULT_MAX_PROFILING_DURATION_SECONDS = (
     DiagnosisConstant.PROFILING_MAX_DURATION_SECS
 )
 DEFAULT_XPU_TIMER_CONTROL_PORT = 18888
+DEFAULT_XPU_TIMER_TIMELINE_CONFIG_PATH = (
+    "/HostingService/QueryCuptiTimelineConfig"
+)
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 2
 DEFAULT_REQUEST_RETRIES = 2
 DEFAULT_STOP_RETRY_INTERVAL_SECONDS = 1
@@ -53,6 +56,8 @@ class ProfilerController:
         request_retries=DEFAULT_REQUEST_RETRIES,
         stop_retry_interval_seconds=DEFAULT_STOP_RETRY_INTERVAL_SECONDS,
         post_func=None,
+        timeline_config_url=None,
+        on_profile_complete=None,
     ):
         self._node_id = env_utils.get_node_id() if node_id is None else node_id
         self._control_url = control_url or self._get_control_url()
@@ -64,9 +69,15 @@ class ProfilerController:
         self._request_retries = max(1, request_retries)
         self._stop_retry_interval_seconds = max(0, stop_retry_interval_seconds)
         self._post_func = post_func or requests.post
+        self._timeline_config_url = timeline_config_url or (
+            self._get_timeline_config_url(self._control_url)
+        )
+        self._on_profile_complete = on_profile_complete
         self._lock = threading.RLock()
         self._active_action_id = ""
         self._active_action_group_id = ""
+        self._active_action = None
+        self._active_node_rank = None
         self._deadline = 0.0
         self._session_stop_event = None
         self._watchdog = None
@@ -88,6 +99,7 @@ class ProfilerController:
         action: NodeAction,
         current_run_id="",
         current_rdzv_epoch=None,
+        current_node_rank=None,
     ):
         reason = self._validation_error(
             action, current_run_id, current_rdzv_epoch
@@ -115,6 +127,8 @@ class ProfilerController:
             duration = self._duration_seconds(action)
             self._active_action_id = action.action_id
             self._active_action_group_id = action.action_group_id
+            self._active_action = action
+            self._active_node_rank = current_node_rank
 
         try:
             self._set_enabled(True)
@@ -178,6 +192,8 @@ class ProfilerController:
         with self._lock:
             if self._active_action_id != action_id:
                 return True
+            action = self._active_action
+            node_rank = self._active_node_rank
 
         try:
             self._set_enabled(False)
@@ -189,11 +205,57 @@ class ProfilerController:
             return False
 
         self._clear_active_session(action_id)
+        if (
+            node_rank == 0
+            and action is not None
+            and self._on_profile_complete is not None
+        ):
+            try:
+                timeline_path = self.query_timeline_path()
+                self._on_profile_complete(action, timeline_path)
+            except Exception as error:
+                # Query/reporting is auxiliary to profiling and must never
+                # affect the training process after CUPTI has been disabled.
+                logger.warning(
+                    f"Failed to query/report XPU Timer timeline for action "
+                    f"{action_id}: {error}"
+                )
         logger.info(
             f"Disabled profiling for worker {self._node_id} with action "
             f"{action_id}: {reason}."
         )
         return True
+
+    def query_timeline_path(self):
+        """Return the effective timeline output directory from XPU Timer."""
+        response = self._post_func(
+            self._timeline_config_url,
+            json={},
+            timeout=self._request_timeout_seconds,
+        )
+        if response is None:
+            raise RuntimeError("XPU Timer returned no timeline configuration")
+        if hasattr(response, "raise_for_status"):
+            response.raise_for_status()
+        elif hasattr(response, "ok") and not response.ok:
+            raise RuntimeError(
+                f"XPU Timer returned HTTP {response.status_code}"
+            )
+        if not hasattr(response, "json"):
+            raise RuntimeError("XPU Timer returned no JSON timeline configuration")
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise RuntimeError("XPU Timer returned an invalid timeline configuration")
+        if payload.get("success") is False:
+            raise RuntimeError(payload.get("error") or "timeline query failed")
+        timeline_path = payload.get("timeline_path", payload.get("timelinePath"))
+        if timeline_path is None and isinstance(payload.get("config"), dict):
+            timeline_path = payload["config"].get(
+                "timeline_path", payload["config"].get("timelinePath")
+            )
+        if not isinstance(timeline_path, str) or not timeline_path.strip():
+            raise RuntimeError("XPU Timer returned an empty timeline path")
+        return timeline_path.strip()
 
     def _set_enabled(self, enabled, retries=None):
         last_error = None
@@ -231,6 +293,8 @@ class ProfilerController:
                 stop_event.set()
             self._active_action_id = ""
             self._active_action_group_id = ""
+            self._active_action = None
+            self._active_node_rank = None
             self._deadline = 0.0
             self._session_stop_event = None
             self._watchdog = None
@@ -315,6 +379,11 @@ class ProfilerController:
                 if metric_port_value > 1:
                     port = metric_port_value - 1
         return f"http://127.0.0.1:{port}/HostingService/UpdateCuptiState"
+
+    @staticmethod
+    def _get_timeline_config_url(control_url):
+        prefix = control_url.rsplit("/", 1)[0]
+        return prefix + DEFAULT_XPU_TIMER_TIMELINE_CONFIG_PATH
 
     @staticmethod
     def _parse_port(value):

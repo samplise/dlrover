@@ -81,6 +81,7 @@ class DiagnosisDataType(object):
     TRAINING_LOG = "TRAINING_LOG"
     XPU_TIMER_METRIC = "XPU_TIMER_METRIC"
     PERFORMANCE_ISSUE = "PERFORMANCE_ISSUE"
+    PROFILING_RESULT = "PROFILING_RESULT"
 
 
 class DiagnosisActionType(object):

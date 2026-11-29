@@ -55,6 +55,7 @@ from dlrover.python.diagnosis.common.diagnosis_data import (
     DIAGNOSIS_DATA_SCHEMA_VERSION,
     DiagnosisData,
     PerformanceDiagnosisData,
+    ProfilingResultData,
 )
 from dlrover.python.common.urgent_save import register_master_kv_store
 from dlrover.python.master.diagnosis.diagnosis_master import DiagnosisMaster
@@ -847,6 +848,9 @@ class MasterServicer(ABC):
         is_performance_report = (
             data_obj.data_type == DiagnosisDataType.PERFORMANCE_ISSUE
         )
+        is_profiling_result = (
+            data_obj.data_type == DiagnosisDataType.PROFILING_RESULT
+        )
         if is_performance_report and not isinstance(
             data_obj, PerformanceDiagnosisData
         ):
@@ -866,6 +870,21 @@ class MasterServicer(ABC):
             if job_args is not None and job_uid != job_args.job_uuid:
                 logger.warning("Performance report has an invalid job UID.")
                 return False
+        if is_profiling_result:
+            if not isinstance(data_obj, ProfilingResultData):
+                logger.warning("Profiling result has an invalid data class.")
+                return False
+            if not data_obj.report_id or not data_obj.timeline_path:
+                logger.warning("Profiling result has no report ID or timeline path.")
+                return False
+            job_args = self._diagnosis_manager.job_args
+            if (
+                job_args is not None
+                and data_obj.job_uid
+                and data_obj.job_uid != job_args.job_uuid
+            ):
+                logger.warning("Profiling result has an invalid job UID.")
+                return False
 
         node_rank = message.node_rank
         if node_type and node_id is not None and node_id >= 0:
@@ -881,7 +900,7 @@ class MasterServicer(ABC):
             else:
                 node_rank = node.rank_index
                 data_obj.bind_source(node.id, node.type, node_rank)
-        elif is_performance_report:
+        elif is_performance_report or is_profiling_result:
             logger.warning("Performance report has no RPC source node.")
             return False
 

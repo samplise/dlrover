@@ -28,6 +28,7 @@ from dlrover.python.diagnosis.common.diagnosis_action import (
     NodeAction,
     ReportDiagnosisDataAction,
 )
+from dlrover.python.diagnosis.common.diagnosis_data import ProfilingResultData
 from dlrover.python.elastic_agent.profiler_controller import (
     ProfilerController,
 )
@@ -56,7 +57,8 @@ class DiagnosisActionExecutor:
         self._get_diagnosis_context = get_diagnosis_context or (lambda: {})
         self._node_id = env_utils.get_node_id() if node_id is None else node_id
         self._profiler_controller = profiler_controller or ProfilerController(
-            node_id=self._node_id
+            node_id=self._node_id,
+            on_profile_complete=self._handle_profiling_complete,
         )
 
     def poll(self):
@@ -110,11 +112,13 @@ class DiagnosisActionExecutor:
             return True
         if action_type == DiagnosisActionType.ENABLE_PROFILING:
             context = self._get_diagnosis_context() or {}
-            return self._profiler_controller.enable(
-                action,
-                current_run_id=context.get("run_id", ""),
-                current_rdzv_epoch=context.get("rdzv_epoch"),
-            )
+            enable_kwargs = {
+                "current_run_id": context.get("run_id", ""),
+                "current_rdzv_epoch": context.get("rdzv_epoch"),
+            }
+            if "node_rank" in context:
+                enable_kwargs["current_node_rank"] = context.get("node_rank")
+            return self._profiler_controller.enable(action, **enable_kwargs)
 
         logger.warning(f"Unsupported node action type: {action_type}")
         return False
@@ -152,6 +156,75 @@ class DiagnosisActionExecutor:
             )
             return False
         return True
+
+    def _handle_profiling_complete(self, action, timeline_path):
+        """Queue one rank-0 result report after XPU Timer is disabled."""
+        context = self._get_diagnosis_context() or {}
+        node_rank = context.get("node_rank", -1)
+        try:
+            node_rank = int(node_rank)
+        except (TypeError, ValueError):
+            node_rank = -1
+        job_uid = (
+            action.job_uid
+            or context.get("job_uid", "")
+            or env_utils.get_job_uid()
+        )
+        run_id = action.run_id or context.get("run_id", "")
+        rdzv_epoch = action.rdzv_epoch
+        if rdzv_epoch is None:
+            rdzv_epoch = context.get("rdzv_epoch", 0)
+        try:
+            rdzv_epoch = int(rdzv_epoch or 0)
+        except (TypeError, ValueError):
+            rdzv_epoch = 0
+        ais_task = (
+            env_utils.get_env("AISTUDIO_TASK")
+            or env_utils.get_env("ELASTIC_JOB_NAME")
+        )
+        site = next(
+            (
+                env_utils.get_env(name)
+                for name in (
+                    "DLROVER_SITE",
+                    "SITE",
+                    "NODE_SITE",
+                    "DLROVER_JOB_SITE",
+                    "NODE_NAME",
+                )
+                if env_utils.get_env(name)
+            ),
+            "",
+        )
+        data = ProfilingResultData(
+            node_id=self._node_id,
+            node_type=env_utils.get_node_type(),
+            node_rank=node_rank,
+            timeline_path=timeline_path,
+            action_id=action.action_id,
+            action_group_id=action.action_group_id,
+            job_uid=job_uid,
+            run_id=run_id,
+            rdzv_epoch=rdzv_epoch,
+            ais_task=ais_task,
+            site=site,
+            collect_tool="xpu_timer",
+        )
+        report = ReportDiagnosisDataAction(
+            data_cls="ProfilingResultData",
+            data_content=data.to_json(),
+            node_rank=data.node_rank,
+            report_id=data.report_id,
+            data_type=data.data_type,
+            schema_version=data.schema_version,
+            reason="xpu_timer profiling completed",
+        )
+        self._agent_context.enqueue_diagnosis_action(report)
+        logger.info(
+            "Queued XPU Timer profiling result %s for master: %s",
+            data.report_id,
+            timeline_path,
+        )
 
     def _report_event(self, action):
         labels = action.event_labels or {}

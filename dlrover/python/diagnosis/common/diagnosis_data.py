@@ -435,3 +435,143 @@ class PerformanceDiagnosisData(DiagnosisData):
             "last_iteration": self._last_iteration,
             "evidence": self._evidence,
         }
+
+
+class ProfilingResultData(DiagnosisData):
+    """Worker report containing the effective XPU Timer timeline directory."""
+
+    def __init__(
+        self,
+        timestamp: int = 0,
+        data_type: str = DiagnosisDataType.PROFILING_RESULT,
+        data_content: str = "",
+        node_id=env_utils.get_node_id(),
+        node_type=env_utils.get_node_type(),
+        node_rank=env_utils.get_node_rank(),
+        status: str = "completed",
+        timeline_path: str = "",
+        collect_tool: str = "xpu_timer",
+        action_id: str = "",
+        action_group_id: str = "",
+        job_uid: str = "",
+        run_id: str = "",
+        rdzv_epoch: int = 0,
+        ais_task: str = "",
+        site: str = "",
+        error: str = "",
+        report_id: str = "",
+        schema_version: int = DIAGNOSIS_DATA_SCHEMA_VERSION,
+        received_at: int = 0,
+        sequence_id: int = 0,
+    ):
+        if data_content and not any(
+            [timeline_path, action_id, action_group_id, job_uid, ais_task, site]
+        ):
+            try:
+                payload = json.loads(data_content)
+                status = payload.get("status", status)
+                timeline_path = payload.get("timeline_path", "")
+                collect_tool = payload.get("collect_tool", collect_tool)
+                action_id = payload.get("action_id", "")
+                action_group_id = payload.get("action_group_id", "")
+                job_uid = payload.get("job_uid", "")
+                run_id = payload.get("run_id", "")
+                rdzv_epoch = payload.get("rdzv_epoch", 0)
+                ais_task = payload.get("ais_task", "")
+                site = payload.get("site", "")
+                error = payload.get("error", "")
+            except (TypeError, ValueError):
+                pass
+
+        self._status = status
+        self._timeline_path = timeline_path
+        self._collect_tool = collect_tool
+        self._action_id = action_id
+        self._action_group_id = action_group_id
+        self._job_uid = job_uid
+        self._run_id = run_id
+        self._rdzv_epoch = rdzv_epoch
+        self._ais_task = ais_task
+        self._site = site
+        self._error = error
+        if not report_id and action_id:
+            report_id = f"{action_id}:xpu_timer"
+        if not data_content:
+            data_content = json.dumps(self.result)
+        super().__init__(
+            timestamp,
+            data_type,
+            data_content,
+            node_id,
+            node_type,
+            node_rank,
+            report_id,
+            schema_version,
+            received_at,
+            sequence_id,
+        )
+
+    @property
+    def status(self):
+        return self._status
+
+    @property
+    def timeline_path(self):
+        return self._timeline_path
+
+    @property
+    def collect_tool(self):
+        return self._collect_tool
+
+    @property
+    def action_id(self):
+        return self._action_id
+
+    @property
+    def action_group_id(self):
+        return self._action_group_id
+
+    @property
+    def job_uid(self):
+        return self._job_uid
+
+    @property
+    def run_id(self):
+        return self._run_id
+
+    @property
+    def rdzv_epoch(self):
+        return self._rdzv_epoch
+
+    @property
+    def ais_task(self):
+        return self._ais_task
+
+    @property
+    def site(self):
+        return self._site
+
+    @property
+    def error(self):
+        return self._error
+
+    @property
+    def result(self) -> Dict[str, Any]:
+        return {
+            "status": self._status,
+            "timeline_path": self._timeline_path,
+            "collect_tool": self._collect_tool,
+            "action_id": self._action_id,
+            "action_group_id": self._action_group_id,
+            "job_uid": self._job_uid,
+            "run_id": self._run_id,
+            "rdzv_epoch": self._rdzv_epoch,
+            "ais_task": self._ais_task,
+            "site": self._site,
+            "error": self._error,
+        }
+
+    @property
+    def issue(self) -> Dict[str, Any]:
+        """Alias used by diagnosis consumers for structured report data."""
+        return self.result

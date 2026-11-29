@@ -23,6 +23,7 @@ from dlrover.python.diagnosis.common.diagnosis_data import (
     DIAGNOSIS_DATA_SCHEMA_VERSION,
     DiagnosisData,
     PerformanceDiagnosisData,
+    ProfilingResultData,
 )
 from dlrover.python.master.node.job_context import get_job_context
 
@@ -101,6 +102,16 @@ class DiagnosisDataManager:
             and data.data_type != DiagnosisDataType.PERFORMANCE_ISSUE
         ):
             return STORE_REJECTED
+        if (
+            data.data_type == DiagnosisDataType.PROFILING_RESULT
+            and not isinstance(data, ProfilingResultData)
+        ):
+            return STORE_REJECTED
+        if (
+            isinstance(data, ProfilingResultData)
+            and data.data_type != DiagnosisDataType.PROFILING_RESULT
+        ):
+            return STORE_REJECTED
 
         if data.data_type == DiagnosisDataType.PERFORMANCE_ISSUE and (
             node_id is None or node_id < 0
@@ -121,6 +132,11 @@ class DiagnosisDataManager:
         if (
             data.data_type == DiagnosisDataType.PERFORMANCE_ISSUE
             and not data.report_id
+        ):
+            return STORE_REJECTED
+        if (
+            data.data_type == DiagnosisDataType.PROFILING_RESULT
+            and (not data.report_id or not data.timeline_path)
         ):
             return STORE_REJECTED
 
