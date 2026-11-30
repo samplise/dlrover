@@ -1,0 +1,23 @@
+dlrover/python/elastic_agent/in_place_recovery_watcher.py
+  s_9a332105c4445b::t_b26e5dd55c203b 62,223,257,268,284
+  s_9a332105c4445b::t_434b32eab2b45d 1-61,63-117,119-128,130-222,224-256,258-267,269-283,285-287
+  s_9a332105c4445b::t_4c1434e8f4ac49 118,129
+dlrover/python/tests/test_in_place_recovery_watcher.py
+  s_9a332105c4445b::t_3f2553a992727f 1-220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "38833a460d974a644138fbc37c959d60bb009d68",
+  "prompts": {},
+  "sessions": {
+    "s_9a332105c4445b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e8af-55b0-7532-94c1-4fa8809ef08b",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "bsang <b.sang@antgroup.com>"
+    }
+  }
+}
